@@ -1,0 +1,244 @@
+// WebGL2 Optical Ice Crystal Shader
+// Transforms the macro background + 2.5D crystal heightfield into
+// photorealistic refractive, beveled, iridescent ice.
+
+const VERT_SRC = `#version 300 es
+in vec2 a_pos;
+out vec2 v_uv;
+void main() {
+  v_uv = a_pos * 0.5 + 0.5;
+  // Flip Y so Canvas2D top-left aligns with WebGL texture
+  v_uv.y = 1.0 - v_uv.y;
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}
+`;
+
+const FRAG_SRC = `#version 300 es
+precision highp float;
+
+in vec2 v_uv;
+out vec4 outColor;
+
+uniform sampler2D u_bgTex;
+uniform sampler2D u_crystalTex;
+uniform vec2 u_texel;
+uniform float u_lightAngle;
+uniform float u_refraction;
+uniform float u_specular;
+uniform float u_iridescence;
+uniform float u_frostRime;
+
+float getHeight(vec2 uv) {
+  return texture(u_crystalTex, uv).r;
+}
+
+float getMask(vec2 uv) {
+  return texture(u_crystalTex, uv).b;
+}
+
+void main() {
+  vec4 bg = texture(u_bgTex, v_uv);
+  vec4 crys = texture(u_crystalTex, v_uv);
+
+  vec2 light2D = vec2(cos(u_lightAngle), sin(u_lightAngle));
+  vec3 L = normalize(vec3(light2D.x * 0.85, light2D.y * 0.85, 0.72));
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  vec3 H = normalize(L + V);
+
+  // Soft contact shadow on the backdrop beneath the crystal
+  vec2 shOffset = -light2D * u_texel * 6.5;
+  float sh = 0.0;
+  sh += getMask(v_uv + shOffset);
+  sh += getMask(v_uv + shOffset + vec2(u_texel.x * 2.5, 0.0));
+  sh += getMask(v_uv + shOffset - vec2(u_texel.x * 2.5, 0.0));
+  sh += getMask(v_uv + shOffset + vec2(0.0, u_texel.y * 2.5));
+  sh += getMask(v_uv + shOffset - vec2(0.0, u_texel.y * 2.5));
+  sh /= 5.0;
+
+  vec3 baseBg = bg.rgb * (1.0 - sh * 0.58 * (1.0 - crys.b * 0.6));
+
+  float mask = smoothstep(0.02, 0.38, crys.b);
+  if (mask <= 0.001) {
+    outColor = vec4(baseBg, 1.0);
+    return;
+  }
+
+  // 3x3 Sobel normal extraction from crystal elevation (R channel)
+  float tl = getHeight(v_uv + vec2(-u_texel.x, -u_texel.y));
+  float t  = getHeight(v_uv + vec2(0.0,        -u_texel.y));
+  float tr = getHeight(v_uv + vec2( u_texel.x, -u_texel.y));
+  float l  = getHeight(v_uv + vec2(-u_texel.x,  0.0));
+  float r  = getHeight(v_uv + vec2( u_texel.x,  0.0));
+  float bl = getHeight(v_uv + vec2(-u_texel.x,  u_texel.y));
+  float b  = getHeight(v_uv + vec2(0.0,         u_texel.y));
+  float br = getHeight(v_uv + vec2( u_texel.x,  u_texel.y));
+
+  float dx = (tr + 2.0 * r + br) - (tl + 2.0 * l + bl);
+  float dy = (bl + 2.0 * b + br) - (tl + 2.0 * t + tr);
+
+  float bevelGain = 3.2;
+  vec3 N = normalize(vec3(-dx * bevelGain, -dy * bevelGain, 1.0));
+  float slope = clamp(length(vec2(dx, dy)) * 1.6, 0.0, 1.0);
+
+  // Optical refraction + chromatic dispersion through ice facets
+  vec2 refrBase = v_uv - N.xy * (0.022 * u_refraction);
+  vec2 disp = N.xy * (0.0055 * u_iridescence * (0.3 + slope));
+
+  float rChan = texture(u_bgTex, clamp(refrBase + disp, 0.002, 0.998)).r;
+  float gChan = texture(u_bgTex, clamp(refrBase,        0.002, 0.998)).g;
+  float bChan = texture(u_bgTex, clamp(refrBase - disp, 0.002, 0.998)).b;
+  vec3 refracted = vec3(rChan, gChan, bChan);
+
+  // Subtle brightening + cool crystalline tint inside clear ice
+  refracted = refracted * (1.18 + 0.12 * crys.r) + vec3(0.03, 0.045, 0.065);
+
+  // Dark internal reflection edge on steep bevels facing away from light
+  float ndotl = dot(N, L);
+  float darkRim = smoothstep(0.1, -0.55, ndotl) * slope;
+  refracted *= (1.0 - darkRim * 0.62);
+
+  // Specular glints (sharp primary + soft secondary)
+  float specSharp = pow(max(dot(N, H), 0.0), 54.0);
+  float specBroad = pow(max(dot(N, H), 0.0), 11.0);
+  float fresnel = pow(1.0 - max(N.z, 0.0), 2.2);
+
+  // Crisp bright rim on lit crystal bevels
+  float litBevel = max(ndotl, 0.0) * (0.25 + 0.75 * slope);
+  vec3 iceHighlight = vec3(0.92, 0.96, 1.0) * (
+    specSharp * (1.35 * u_specular) +
+    specBroad * (0.32 * u_specular) +
+    litBevel * (0.55 * u_specular) +
+    fresnel * 0.28
+  );
+
+  // Subtle prism iridescence on sharp high-specular bevels
+  vec3 prismTint = vec3(
+    0.5 + 0.5 * sin(N.x * 9.0 + 0.0),
+    0.5 + 0.5 * sin(N.x * 9.0 + 2.1),
+    0.5 + 0.5 * sin(N.x * 9.0 + 4.2)
+  );
+  iceHighlight += prismTint * slope * (0.16 * u_iridescence) * (0.3 + specSharp);
+
+  // Internal frost & rime scattering
+  float frostMask = clamp(crys.g * (0.45 + u_frostRime * 0.95), 0.0, 0.88);
+  vec3 frostCol = vec3(0.88, 0.93, 0.98) * (0.72 + 0.28 * max(ndotl, 0.0));
+
+  vec3 iceColor = mix(refracted + iceHighlight, frostCol + iceHighlight * 0.45, frostMask * 0.65);
+
+  vec3 finalCol = mix(baseBg, iceColor, mask);
+  outColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
+}
+`;
+
+function compileShader(gl, type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const info = gl.getShaderInfoLog(shader);
+    gl.deleteShader(shader);
+    throw new Error('Shader compile error: ' + info);
+  }
+  return shader;
+}
+
+export class IceRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl2', {
+      antialias: false,
+      preserveDrawingBuffer: true,
+    });
+    if (!gl) {
+      throw new Error('WebGL2 is required for the optical ice shader.');
+    }
+    this.gl = gl;
+
+    const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
+    const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error('Program link error: ' + gl.getProgramInfoLog(prog));
+    }
+    this.program = prog;
+
+    // Fullscreen quad
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+      gl.STATIC_DRAW
+    );
+    const posLoc = gl.getAttribLocation(prog, 'a_pos');
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+    this.bgTex = this._createTexture();
+    this.crystalTex = this._createTexture();
+
+    this.locs = {
+      bgTex: gl.getUniformLocation(prog, 'u_bgTex'),
+      crystalTex: gl.getUniformLocation(prog, 'u_crystalTex'),
+      texel: gl.getUniformLocation(prog, 'u_texel'),
+      lightAngle: gl.getUniformLocation(prog, 'u_lightAngle'),
+      refraction: gl.getUniformLocation(prog, 'u_refraction'),
+      specular: gl.getUniformLocation(prog, 'u_specular'),
+      iridescence: gl.getUniformLocation(prog, 'u_iridescence'),
+      frostRime: gl.getUniformLocation(prog, 'u_frostRime'),
+    };
+  }
+
+  _createTexture() {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    return tex;
+  }
+
+  uploadBackground(bgCanvas) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.bgTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgCanvas);
+  }
+
+  uploadCrystal(crystalCanvas) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.crystalTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, crystalCanvas);
+  }
+
+  render(params) {
+    const gl = this.gl;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(this.program);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.bgTex);
+    gl.uniform1i(this.locs.bgTex, 0);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.crystalTex);
+    gl.uniform1i(this.locs.crystalTex, 1);
+
+    gl.uniform2f(this.locs.texel, 1.0 / w, 1.0 / h);
+    gl.uniform1f(this.locs.lightAngle, (params.lightAngle * Math.PI) / 180);
+    gl.uniform1f(this.locs.refraction, params.refraction);
+    gl.uniform1f(this.locs.specular, params.specular);
+    gl.uniform1f(this.locs.iridescence, params.iridescence);
+    gl.uniform1f(this.locs.frostRime, params.frostRime);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+}

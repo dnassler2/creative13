@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CryoForge — Realistic Snowflake Studio</title>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left / Main Viewport -->
+    <main class="viewport-area">
+      <header class="top-bar">
+        <div class="brand">
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" stroke-linecap="round"/>
+            <path d="M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2M6 12l-2-2M6 12l-2 2M18 12l2-2M18 12l2 2" stroke-linecap="round"/>
+          </svg>
+          <div>
+            <h1>CryoForge</h1>
+            <span class="subtitle">Macro Ice Crystal Studio</span>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="btn-randomize" class="btn btn-secondary" title="Generate new random crystal seed">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+              <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Randomize Seed
+          </button>
+          <button id="btn-randomize-params" class="btn btn-secondary" title="Randomize a subset of crystal and optical parameters">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+              <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Randomize Params
+          </button>
+          <button id="btn-export" class="btn btn-primary" title="Download high-resolution PNG">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Export PNG
+          </button>
+        </div>
+      </header>
+
+      <div class="canvas-stage">
+        <div class="canvas-frame">
+          <canvas id="snowflake-canvas"></canvas>
+          <div class="canvas-hud">
+            <span id="hud-seed">Seed #4829</span>
+            <span class="hud-dot">•</span>
+            <span id="hud-morphology">Dendrite</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Control Sidebar -->
+    <aside class="controls-panel">
+      <div class="panel-scroll">
+        <!-- Presets -->
+        <section class="control-section">
+          <h2 class="section-title">Crystal Presets</h2>
+          <div class="preset-grid" id="preset-grid">
+            <button class="preset-chip active" data-preset="fernDendrite">Fernlike Dendrite</button>
+            <button class="preset-chip" data-preset="sectoredPlate">Sectored Plate</button>
+            <button class="preset-chip" data-preset="terracedStar">Terraced Star</button>
+            <button class="preset-chip" data-preset="crystallineStar">Crystalline Star</button>
+            <button class="preset-chip" data-preset="rimedNeedle">Rimed Needle</button>
+          </div>
+        </section>
+
+        <!-- Morphology & Growth -->
+        <section class="control-section">
+          <h2 class="section-title">Crystal Morphology</h2>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-radius">Crystal Size</label>
+              <span class="slider-val" id="val-radius">0.82</span>
+            </div>
+            <input type="range" id="sl-radius" min="0.45" max="0.96" step="0.01" value="0.82" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-plateRatio">Plate vs. Dendrite</label>
+              <span class="slider-val" id="val-plateRatio">0.38</span>
+            </div>
+            <input type="range" id="sl-plateRatio" min="0.0" max="1.0" step="0.01" value="0.38" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-coreSize">Core Hexagon</label>
+              <span class="slider-val" id="val-coreSize">0.22</span>
+            </div>
+            <input type="range" id="sl-coreSize" min="0.08" max="0.45" step="0.01" value="0.22" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-branchDensity">Branch Density</label>
+              <span class="slider-val" id="val-branchDensity">0.68</span>
+            </div>
+            <input type="range" id="sl-branchDensity" min="0.15" max="1.0" step="0.01" value="0.68" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-branchSpread">Branch Span</label>
+              <span class="slider-val" id="val-branchSpread">0.65</span>
+            </div>
+            <input type="range" id="sl-branchSpread" min="0.20" max="1.0" step="0.01" value="0.65" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-spineWidth">Spine Thickness</label>
+              <span class="slider-val" id="val-spineWidth">0.42</span>
+            </div>
+            <input type="range" id="sl-spineWidth" min="0.15" max="0.90" step="0.01" value="0.42" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-terraceDetail">Terrace Ridges</label>
+              <span class="slider-val" id="val-terraceDetail">0.75</span>
+            </div>
+            <input type="range" id="sl-terraceDetail" min="0.0" max="1.0" step="0.01" value="0.75" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-tipStyle">Tip Faceting</label>
+              <span class="slider-val" id="val-tipStyle">0.55</span>
+            </div>
+            <input type="range" id="sl-tipStyle" min="0.0" max="1.0" step="0.01" value="0.55" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-asymmetry">Organic Asymmetry</label>
+              <span class="slider-val" id="val-asymmetry">0.12</span>
+            </div>
+            <input type="range" id="sl-asymmetry" min="0.0" max="0.50" step="0.01" value="0.12" />
+          </div>
+        </section>
+
+        <!-- Optics & Ice Material -->
+        <section class="control-section">
+          <h2 class="section-title">Ice Optics &amp; Lighting</h2>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-lightAngle">Light Angle</label>
+              <span class="slider-val" id="val-lightAngle">42°</span>
+            </div>
+            <input type="range" id="sl-lightAngle" min="0" max="360" step="1" value="42" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-refraction">Refraction</label>
+              <span class="slider-val" id="val-refraction">0.60</span>
+            </div>
+            <input type="range" id="sl-refraction" min="0.0" max="1.0" step="0.01" value="0.60" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-specular">Specular Glint</label>
+              <span class="slider-val" id="val-specular">0.78</span>
+            </div>
+            <input type="range" id="sl-specular" min="0.1" max="1.0" step="0.01" value="0.78" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-iridescence">Dispersion / Iridescence</label>
+              <span class="slider-val" id="val-iridescence">0.35</span>
+            </div>
+            <input type="range" id="sl-iridescence" min="0.0" max="1.0" step="0.01" value="0.35" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-frostRime">Frost &amp; Rime</label>
+              <span class="slider-val" id="val-frostRime">0.25</span>
+            </div>
+            <input type="range" id="sl-frostRime" min="0.0" max="1.0" step="0.01" value="0.25" />
+          </div>
+        </section>
+
+        <!-- Backdrop -->
+        <section class="control-section">
+          <h2 class="section-title">Macro Backdrop</h2>
+          <div class="backdrop-grid" id="backdrop-grid">
+            <button class="backdrop-btn active" data-backdrop="wool">Dark Wool</button>
+            <button class="backdrop-btn" data-backdrop="slate">Frosted Slate</button>
+            <button class="backdrop-btn" data-backdrop="pine">Pine Needles</button>
+            <button class="backdrop-btn" data-backdrop="velvet">Midnight</button>
+          </div>
+
+          <div class="slider-group" style="margin-top: 12px;">
+            <div class="slider-header">
+              <label for="sl-rotation">Crystal Rotation</label>
+              <span class="slider-val" id="val-rotation">15°</span>
+            </div>
+            <input type="range" id="sl-rotation" min="0" max="60" step="0.5" value="15" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-bgBlur">Depth of Field</label>
+              <span class="slider-val" id="val-bgBlur">0.35</span>
+            </div>
+            <input type="range" id="sl-bgBlur" min="0.0" max="1.0" step="0.01" value="0.35" />
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
