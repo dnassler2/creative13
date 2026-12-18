@@ -58,6 +58,16 @@
     <!-- Right Control Sidebar -->
     <aside class="controls-panel">
       <div class="panel-scroll">
+        <!-- Render Mode -->
+        <section class="control-section">
+          <h2 class="section-title">Render Mode</h2>
+          <div class="mode-toggle" id="mode-toggle">
+            <button class="mode-btn active" data-mode="ice">Macro Ice</button>
+            <button class="mode-btn" data-mode="paper">Paper Cutout</button>
+          </div>
+        </section>
+
+        <div id="ice-controls">
         <!-- Presets -->
         <section class="control-section">
           <h2 class="section-title">Crystal Presets</h2>
@@ -149,15 +159,7 @@
 
         <!-- Optics & Ice Material -->
         <section class="control-section">
-          <h2 class="section-title">Ice Optics &amp; Lighting</h2>
-
-          <div class="slider-group">
-            <div class="slider-header">
-              <label for="sl-lightAngle">Light Angle</label>
-              <span class="slider-val" id="val-lightAngle">42°</span>
-            </div>
-            <input type="range" id="sl-lightAngle" min="0" max="360" step="1" value="42" />
-          </div>
+          <h2 class="section-title">Ice Optics</h2>
 
           <div class="slider-group">
             <div class="slider-header">
@@ -199,10 +201,135 @@
             <input type="range" id="sl-frostRime" min="0.0" max="1.0" step="0.01" value="0.25" />
           </div>
         </section>
+        </div>
+
+        <!-- Paper Cutout Controls -->
+        <div id="paper-controls" class="hidden">
+          <section class="control-section">
+            <h2 class="section-title">Paper Presets</h2>
+            <div class="preset-grid" id="paper-preset-grid">
+              <button class="preset-chip active" data-paper-preset="classicLace">Classic Lace</button>
+              <button class="preset-chip" data-paper-preset="starryRosette">Starry Rosette</button>
+              <button class="preset-chip" data-paper-preset="crispChevron">Crisp Chevron</button>
+              <button class="preset-chip" data-paper-preset="folkPetal">Folk Petal</button>
+              <button class="preset-chip" data-paper-preset="minimalStar">Minimalist Star</button>
+            </div>
+          </section>
+
+          <section class="control-section">
+            <h2 class="section-title">Cutout Motif</h2>
+            <div class="backdrop-grid" id="paper-motif-grid">
+              <button class="backdrop-btn active" data-motif="geometric">Geometric</button>
+              <button class="backdrop-btn" data-motif="hearts">Hearts</button>
+              <button class="backdrop-btn" data-motif="circles">Circles &amp; Arcs</button>
+              <button class="backdrop-btn" data-motif="filigree">Filigree</button>
+            </div>
+          </section>
+
+          <section class="control-section">
+            <h2 class="section-title">Folded Paper &amp; Scissors</h2>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperRadius">Paper Size</label>
+                <span class="slider-val" id="val-paperRadius">0.84</span>
+              </div>
+              <input type="range" id="sl-paperRadius" min="0.45" max="0.95" step="0.01" value="0.84" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperFolds">Fold Points</label>
+                <span class="slider-val" id="val-paperFolds">6</span>
+              </div>
+              <input type="range" id="sl-paperFolds" min="4" max="12" step="2" value="6" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperCenterHole">Center Tip Snip</label>
+                <span class="slider-val" id="val-paperCenterHole">0.14</span>
+              </div>
+              <input type="range" id="sl-paperCenterHole" min="0.0" max="0.42" step="0.01" value="0.14" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperTipCut">Outer Tip Cut</label>
+                <span class="slider-val" id="val-paperTipCut">0.62</span>
+              </div>
+              <input type="range" id="sl-paperTipCut" min="0.0" max="1.0" step="0.01" value="0.62" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperEdgeNotches">Edge Notches</label>
+                <span class="slider-val" id="val-paperEdgeNotches">4</span>
+              </div>
+              <input type="range" id="sl-paperEdgeNotches" min="1" max="7" step="1" value="4" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperNotchDepth">Notch Depth</label>
+                <span class="slider-val" id="val-paperNotchDepth">0.58</span>
+              </div>
+              <input type="range" id="sl-paperNotchDepth" min="0.10" max="0.88" step="0.01" value="0.58" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperNotchStyle">Scissor Cut Shape</label>
+                <span class="slider-val" id="val-paperNotchStyle">0.45</span>
+              </div>
+              <input type="range" id="sl-paperNotchStyle" min="0.0" max="1.0" step="0.01" value="0.45" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperInnerCuts">Inner Accent Cuts</label>
+                <span class="slider-val" id="val-paperInnerCuts">0.55</span>
+              </div>
+              <input type="range" id="sl-paperInnerCuts" min="0.0" max="1.0" step="0.01" value="0.55" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperWindows">Interior Windows</label>
+                <span class="slider-val" id="val-paperWindows">1</span>
+              </div>
+              <input type="range" id="sl-paperWindows" min="0" max="4" step="1" value="1" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperOuterScallop">Outer Rim Scallops</label>
+                <span class="slider-val" id="val-paperOuterScallop">0.30</span>
+              </div>
+              <input type="range" id="sl-paperOuterScallop" min="0.0" max="1.0" step="0.01" value="0.30" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperJitter">Hand-Cut Jitter</label>
+                <span class="slider-val" id="val-paperJitter">0.12</span>
+              </div>
+              <input type="range" id="sl-paperJitter" min="0.0" max="0.50" step="0.01" value="0.12" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-header">
+                <label for="sl-paperTone">Paper Brightness</label>
+                <span class="slider-val" id="val-paperTone">0.55</span>
+              </div>
+              <input type="range" id="sl-paperTone" min="0.0" max="1.0" step="0.01" value="0.55" />
+            </div>
+          </section>
+        </div>
 
         <!-- Backdrop -->
         <section class="control-section">
-          <h2 class="section-title">Macro Backdrop</h2>
+          <h2 class="section-title">Backdrop &amp; Lighting</h2>
           <div class="backdrop-grid" id="backdrop-grid">
             <button class="backdrop-btn active" data-backdrop="wool">Dark Wool</button>
             <button class="backdrop-btn" data-backdrop="slate">Frosted Slate</button>
@@ -212,7 +339,15 @@
 
           <div class="slider-group" style="margin-top: 12px;">
             <div class="slider-header">
-              <label for="sl-rotation">Crystal Rotation</label>
+              <label for="sl-lightAngle">Light Angle</label>
+              <span class="slider-val" id="val-lightAngle">42°</span>
+            </div>
+            <input type="range" id="sl-lightAngle" min="0" max="360" step="1" value="42" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-rotation">Rotation</label>
               <span class="slider-val" id="val-rotation">15°</span>
             </div>
             <input type="range" id="sl-rotation" min="0" max="60" step="0.5" value="15" />

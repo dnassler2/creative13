@@ -28,6 +28,16 @@ uniform float u_refraction;
 uniform float u_specular;
 uniform float u_iridescence;
 uniform float u_frostRime;
+uniform int u_mode;
+uniform float u_rotation;
+uniform float u_folds;
+uniform float u_paperTone;
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
 
 float getHeight(vec2 uv) {
   return texture(u_crystalTex, uv).r;
@@ -45,6 +55,68 @@ void main() {
   vec3 L = normalize(vec3(light2D.x * 0.85, light2D.y * 0.85, 0.72));
   vec3 V = vec3(0.0, 0.0, 1.0);
   vec3 H = normalize(L + V);
+
+  // Paper Cutout Mode (u_mode == 1)
+  if (u_mode == 1) {
+    // Lifted directional drop shadow on the backdrop
+    vec2 pShOff = -light2D * u_texel * 11.0;
+    float pSh = 0.0;
+    for (int i = -1; i <= 1; i++) {
+      for (int j = -1; j <= 1; j++) {
+        pSh += getMask(v_uv + pShOff + vec2(float(i), float(j)) * u_texel * 3.5);
+      }
+    }
+    pSh /= 9.0;
+    vec3 paperBg = bg.rgb * (1.0 - pSh * 0.68 * (1.0 - crys.b * 0.7));
+
+    float pMask = smoothstep(0.08, 0.55, crys.b);
+    if (pMask <= 0.001) {
+      outColor = vec4(paperBg, 1.0);
+      return;
+    }
+
+    // Radial paper creases matching the exact folded wedge count
+    vec2 centered = v_uv - vec2(0.5, 0.5);
+    float ang = atan(centered.y, centered.x) - u_rotation;
+    float foldFreq = max(4.0, u_folds);
+    // Triangle wave for flat folded facets + sharp crease line
+    float foldWave = abs(fract(ang * foldFreq / 6.2831853) * 2.0 - 1.0); // 0..1..0
+    float wedgeSlope = sign(sin(ang * foldFreq)); // +1 or -1 per folded facet
+    vec2 tangent = vec2(-centered.y, centered.x);
+    float tLen = max(length(tangent), 0.0001);
+    tangent /= tLen;
+
+    // Slight tilt normal for folded paper facets
+    vec3 paperN = normalize(vec3(tangent * wedgeSlope * 0.14, 1.0));
+    float foldShade = dot(paperN, L);
+
+    // Subtle crisp crease line at fold ridges
+    float creaseEdge = smoothstep(0.04, 0.0, min(foldWave, 1.0 - foldWave));
+
+    // Fine matte cardstock fiber grain
+    float grain = (hash12(v_uv * 950.0) - 0.5) * 0.028 + (hash12(v_uv * 320.0) - 0.5) * 0.018;
+
+    // Crisp 1px cut-edge thickness highlight/shadow from mask gradient
+    float mR = getMask(v_uv + vec2(u_texel.x * 1.4, 0.0));
+    float mL = getMask(v_uv - vec2(u_texel.x * 1.4, 0.0));
+    float mB = getMask(v_uv + vec2(0.0, u_texel.y * 1.4));
+    float mT = getMask(v_uv - vec2(0.0, u_texel.y * 1.4));
+    vec2 edgeGrad = vec2(mL - mR, mT - mB);
+    float edgeLit = dot(edgeGrad, light2D);
+
+    // Warm cream cardstock to crisp bright white paper
+    vec3 warmCream = vec3(0.925, 0.902, 0.855);
+    vec3 crispWhite = vec3(0.975, 0.978, 0.985);
+    vec3 paperCol = mix(warmCream, crispWhite, u_paperTone);
+    paperCol *= (0.91 + 0.11 * foldShade);
+    paperCol -= creaseEdge * 0.045;
+    paperCol += grain;
+    paperCol += clamp(edgeLit, -0.18, 0.18) * 0.25;
+
+    vec3 outPaper = mix(paperBg, clamp(paperCol, 0.0, 1.0), pMask);
+    outColor = vec4(outPaper, 1.0);
+    return;
+  }
 
   // Soft contact shadow on the backdrop beneath the crystal
   vec2 shOffset = -light2D * u_texel * 6.5;
@@ -197,6 +269,10 @@ export class IceRenderer {
       specular: gl.getUniformLocation(prog, 'u_specular'),
       iridescence: gl.getUniformLocation(prog, 'u_iridescence'),
       frostRime: gl.getUniformLocation(prog, 'u_frostRime'),
+      mode: gl.getUniformLocation(prog, 'u_mode'),
+      rotation: gl.getUniformLocation(prog, 'u_rotation'),
+      folds: gl.getUniformLocation(prog, 'u_folds'),
+      paperTone: gl.getUniformLocation(prog, 'u_paperTone'),
     };
   }
 
@@ -247,6 +323,10 @@ export class IceRenderer {
     gl.uniform1f(this.locs.specular, params.specular);
     gl.uniform1f(this.locs.iridescence, params.iridescence);
     gl.uniform1f(this.locs.frostRime, params.frostRime);
+    gl.uniform1i(this.locs.mode, params.mode === 'paper' ? 1 : 0);
+    gl.uniform1f(this.locs.rotation, (params.rotation * Math.PI) / 180);
+    gl.uniform1f(this.locs.folds, params.paperFolds || 6);
+    gl.uniform1f(this.locs.paperTone, params.paperTone ?? 0.6);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

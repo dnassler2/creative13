@@ -351,8 +351,8 @@ export function renderCrystalHeightfield(canvas, params) {
       frostBase * 0.7
     );
 
-    // Optional Rime / Frost Granules clinging to outer tips
-    if (params.frostRime > 0.08) {
+    // Optional Rime / Frost Granules clinging to outer tips (ice mode only)
+    if (params.mode !== 'paper' && params.frostRime > 0.08) {
       const rimeCount = Math.floor(params.frostRime * 18);
       for (let r = 0; r < rimeCount; r++) {
         const rt = 0.45 + rng() * 0.55;
@@ -364,6 +364,59 @@ export function renderCrystalHeightfield(canvas, params) {
         ctx.arc(rx, ry, rr, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+
+    ctx.restore();
+  }
+
+  // Paper Cutout Mode: punch clean scissor-cut negative-space holes in core & broad plates
+  if (params.mode === 'paper' && params.terraceDetail > 0.15) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+
+    // Central hexagonal hole
+    const holeR = coreR * (0.18 + params.terraceDetail * 0.18);
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = (k * Math.PI) / 3;
+      const px = Math.cos(a) * holeR;
+      const py = Math.sin(a) * holeR;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // 6-fold symmetric diamond/triangular cutouts in core ring & sectored plates
+    for (let arm = 0; arm < 6; arm++) {
+      const aMid = (arm * Math.PI) / 3 + Math.PI / 6;
+      const r1 = coreR * 0.62;
+      const w1 = coreR * (0.10 + params.terraceDetail * 0.08);
+      ctx.save();
+      ctx.rotate(aMid);
+      ctx.beginPath();
+      ctx.moveTo(r1 - w1, 0);
+      ctx.lineTo(r1, w1 * 0.65);
+      ctx.lineTo(r1 + w1, 0);
+      ctx.lineTo(r1, -w1 * 0.65);
+      ctx.closePath();
+      ctx.fill();
+
+      // Additional outer diamond cutouts when sectored plates are broad
+      if (params.plateRatio > 0.35) {
+        const sectorR = coreR + (maxR - coreR) * (0.28 + ((params.plateRatio - 0.22) / 0.78) * 0.52);
+        const r2 = coreR + (sectorR - coreR) * 0.52;
+        const w2 = (sectorR - coreR) * (0.14 + params.terraceDetail * 0.09);
+        ctx.beginPath();
+        ctx.moveTo(r2 - w2, 0);
+        ctx.lineTo(r2, w2 * 0.72);
+        ctx.lineTo(r2 + w2 * 1.15, 0);
+        ctx.lineTo(r2, -w2 * 0.72);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     ctx.restore();
