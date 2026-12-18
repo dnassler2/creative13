@@ -23,6 +23,7 @@ uniform sampler2D u_bgTex;
 uniform sampler2D u_crystalTex;
 uniform vec2 u_texel;
 uniform float u_lightAngle;
+uniform float u_transparency;
 uniform float u_refraction;
 uniform float u_specular;
 uniform float u_iridescence;
@@ -55,7 +56,9 @@ void main() {
   sh += getMask(v_uv + shOffset - vec2(0.0, u_texel.y * 2.5));
   sh /= 5.0;
 
-  vec3 baseBg = bg.rgb * (1.0 - sh * 0.58 * (1.0 - crys.b * 0.6));
+  // Soft contact shadow on the backdrop beneath the crystal (lighter when ice is more transparent)
+  float shadowStrength = 0.46 * (1.15 - u_transparency * 0.45);
+  vec3 baseBg = bg.rgb * (1.0 - sh * shadowStrength * (1.0 - crys.b * 0.65));
 
   float mask = smoothstep(0.02, 0.38, crys.b);
   if (mask <= 0.001) {
@@ -81,8 +84,8 @@ void main() {
   float slope = clamp(length(vec2(dx, dy)) * 1.6, 0.0, 1.0);
 
   // Optical refraction + chromatic dispersion through ice facets
-  vec2 refrBase = v_uv - N.xy * (0.022 * u_refraction);
-  vec2 disp = N.xy * (0.0055 * u_iridescence * (0.3 + slope));
+  vec2 refrBase = v_uv - N.xy * (0.020 * u_refraction);
+  vec2 disp = N.xy * (0.005 * u_iridescence * (0.25 + slope));
 
   float rChan = texture(u_bgTex, clamp(refrBase + disp, 0.002, 0.998)).r;
   float gChan = texture(u_bgTex, clamp(refrBase,        0.002, 0.998)).g;
@@ -90,40 +93,44 @@ void main() {
   vec3 refracted = vec3(rChan, gChan, bChan);
 
   // Subtle brightening + cool crystalline tint inside clear ice
-  refracted = refracted * (1.18 + 0.12 * crys.r) + vec3(0.03, 0.045, 0.065);
+  refracted = refracted * (1.12 + 0.08 * crys.r) + vec3(0.02, 0.032, 0.048);
 
-  // Dark internal reflection edge on steep bevels facing away from light
+  // Gentle internal reflection edge (kept subtle so ice stays glassy, not metallic)
   float ndotl = dot(N, L);
-  float darkRim = smoothstep(0.1, -0.55, ndotl) * slope;
-  refracted *= (1.0 - darkRim * 0.62);
+  float edgeSlope = smoothstep(0.16, 0.85, slope);
+  float darkRim = smoothstep(0.05, -0.6, ndotl) * edgeSlope;
+  refracted *= (1.0 - darkRim * 0.22);
 
-  // Specular glints (sharp primary + soft secondary)
-  float specSharp = pow(max(dot(N, H), 0.0), 54.0);
-  float specBroad = pow(max(dot(N, H), 0.0), 11.0);
-  float fresnel = pow(1.0 - max(N.z, 0.0), 2.2);
+  // Transparency controls clear refracted glass vs milky icy body
+  vec3 milkyIce = vec3(0.76, 0.84, 0.92) * (0.78 + 0.22 * max(ndotl, 0.0));
+  vec3 bodyColor = mix(milkyIce, refracted, u_transparency);
 
-  // Crisp bright rim on lit crystal bevels
-  float litBevel = max(ndotl, 0.0) * (0.25 + 0.75 * slope);
-  vec3 iceHighlight = vec3(0.92, 0.96, 1.0) * (
-    specSharp * (1.35 * u_specular) +
-    specBroad * (0.32 * u_specular) +
-    litBevel * (0.55 * u_specular) +
-    fresnel * 0.28
+  // Crisp glassy rim highlights + tight specular glints (no broad metallic sheen)
+  float specSharp = pow(max(dot(N, H), 0.0), 76.0);
+  float specBroad = pow(max(dot(N, H), 0.0), 16.0);
+  float fresnel = pow(1.0 - max(N.z, 0.0), 2.8);
+
+  float litEdge = max(ndotl, 0.0) * edgeSlope;
+  vec3 iceHighlight = vec3(0.94, 0.97, 1.0) * (
+    specSharp * (1.15 * u_specular) +
+    specBroad * (0.10 * u_specular) +
+    litEdge * (0.28 * u_specular) +
+    fresnel * 0.22
   );
 
-  // Subtle prism iridescence on sharp high-specular bevels
+  // Subtle prism iridescence on sharp bevel edges
   vec3 prismTint = vec3(
     0.5 + 0.5 * sin(N.x * 9.0 + 0.0),
     0.5 + 0.5 * sin(N.x * 9.0 + 2.1),
     0.5 + 0.5 * sin(N.x * 9.0 + 4.2)
   );
-  iceHighlight += prismTint * slope * (0.16 * u_iridescence) * (0.3 + specSharp);
+  iceHighlight += prismTint * edgeSlope * (0.14 * u_iridescence) * (0.25 + specSharp);
 
   // Internal frost & rime scattering
-  float frostMask = clamp(crys.g * (0.45 + u_frostRime * 0.95), 0.0, 0.88);
-  vec3 frostCol = vec3(0.88, 0.93, 0.98) * (0.72 + 0.28 * max(ndotl, 0.0));
+  float frostMask = clamp(crys.g * (0.35 + u_frostRime * 0.85), 0.0, 0.85);
+  vec3 frostCol = vec3(0.90, 0.94, 0.98) * (0.78 + 0.22 * max(ndotl, 0.0));
 
-  vec3 iceColor = mix(refracted + iceHighlight, frostCol + iceHighlight * 0.45, frostMask * 0.65);
+  vec3 iceColor = mix(bodyColor + iceHighlight, frostCol + iceHighlight * 0.35, frostMask * 0.58);
 
   vec3 finalCol = mix(baseBg, iceColor, mask);
   outColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
@@ -185,6 +192,7 @@ export class IceRenderer {
       crystalTex: gl.getUniformLocation(prog, 'u_crystalTex'),
       texel: gl.getUniformLocation(prog, 'u_texel'),
       lightAngle: gl.getUniformLocation(prog, 'u_lightAngle'),
+      transparency: gl.getUniformLocation(prog, 'u_transparency'),
       refraction: gl.getUniformLocation(prog, 'u_refraction'),
       specular: gl.getUniformLocation(prog, 'u_specular'),
       iridescence: gl.getUniformLocation(prog, 'u_iridescence'),
@@ -234,6 +242,7 @@ export class IceRenderer {
 
     gl.uniform2f(this.locs.texel, 1.0 / w, 1.0 / h);
     gl.uniform1f(this.locs.lightAngle, (params.lightAngle * Math.PI) / 180);
+    gl.uniform1f(this.locs.transparency, params.transparency);
     gl.uniform1f(this.locs.refraction, params.refraction);
     gl.uniform1f(this.locs.specular, params.specular);
     gl.uniform1f(this.locs.iridescence, params.iridescence);
